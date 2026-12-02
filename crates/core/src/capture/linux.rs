@@ -58,24 +58,26 @@ impl LinuxCapturer {
         let root = screen.root;
         let mut monitors = Vec::new();
 
-        if let Ok(res_cookie) = conn.randr_get_screen_resources_current(root) {
-            if let Ok(res) = res_cookie.reply() {
-                for (idx, crtc) in res.crtcs.iter().enumerate() {
-                    if let Ok(info_cookie) = conn.randr_get_crtc_info(*crtc, res.config_timestamp) {
-                        if let Ok(info) = info_cookie.reply() {
-                            if info.width > 0 && info.height > 0 {
-                                monitors.push(MonitorInfo {
-                                    id: idx as u32,
-                                    name: format!("X11-CRTC-{idx}"),
-                                    width: info.width as u32,
-                                    height: info.height as u32,
-                                    x: info.x as i32,
-                                    y: info.y as i32,
-                                    is_primary: info.x == 0 && info.y == 0,
-                                });
-                            }
-                        }
-                    }
+        if let Ok(res_cookie) = conn.randr_get_screen_resources_current(root)
+            && let Ok(res) = res_cookie.reply()
+        {
+            for (idx, crtc) in res.crtcs.iter().enumerate() {
+                let Ok(info_cookie) = conn.randr_get_crtc_info(*crtc, res.config_timestamp) else {
+                    continue;
+                };
+                let Ok(info) = info_cookie.reply() else {
+                    continue;
+                };
+                if info.width > 0 && info.height > 0 {
+                    monitors.push(MonitorInfo {
+                        id: idx as u32,
+                        name: format!("X11-CRTC-{idx}"),
+                        width: info.width as u32,
+                        height: info.height as u32,
+                        x: info.x as i32,
+                        y: info.y as i32,
+                        is_primary: info.x == 0 && info.y == 0,
+                    });
                 }
             }
         }
