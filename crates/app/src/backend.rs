@@ -327,6 +327,9 @@ pub fn spawn_backend(
                                         Ok(c) => c,
                                         Err(e) => {
                                             warn!(error = %e, "failed to init capturer");
+                                            let _ = ui_tx.send(BackendEvent::HostSessionEnded(
+                                                format!("Screen capture unavailable: {e}"),
+                                            ));
                                             return;
                                         }
                                     };
@@ -334,6 +337,9 @@ pub fn spawn_backend(
                                         Ok(i) => i,
                                         Err(e) => {
                                             warn!(error = %e, "failed to init injector");
+                                            let _ = ui_tx.send(BackendEvent::HostSessionEnded(
+                                                format!("Input injection unavailable: {e}"),
+                                            ));
                                             return;
                                         }
                                     };
@@ -356,9 +362,13 @@ pub fn spawn_backend(
                                                 peer_fingerprint: fp,
                                                 viewer_name,
                                             });
-                                            rx.blocking_recv().unwrap_or(ConsentDecision::Decline)
+                                            tokio::task::block_in_place(|| {
+                                                rx.blocking_recv()
+                                                    .unwrap_or(ConsentDecision::Decline)
+                                            })
                                         },
-                                    ).await;
+                                    )
+                                    .await;
 
                                     match hs {
                                         Ok((cipher, pid, _pk, perms)) => {
