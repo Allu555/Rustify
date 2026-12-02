@@ -471,6 +471,9 @@ impl eframe::App for RemoteDeskApp {
                         self.active_tab = ActiveTab::Settings;
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if !self.server_connected && ui.small_button("Reconnect").clicked() {
+                            let _ = self.backend.cmd_tx.try_send(UiCommand::ReconnectServer);
+                        }
                         let (color, dot) = if self.server_connected {
                             (ACCENT_GREEN, "●")
                         } else {

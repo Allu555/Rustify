@@ -42,6 +42,7 @@ pub enum UiCommand {
     RotateKeys,
     SetOneTimePassword(Option<String>),
     UpdateConfig(Box<AppConfig>),
+    ReconnectServer,
 }
 
 /// Events pushed from the async backend to the egui UI thread.
@@ -89,6 +90,46 @@ pub struct BackendHandle {
     pub evt_rx: std::sync::mpsc::Receiver<BackendEvent>,
 }
 
+async fn resolve_socket_addr(addr: &str) -> Option<SocketAddr> {
+    if let Ok(sa) = addr.parse::<SocketAddr>() {
+        return Some(sa);
+    }
+    tokio::net::lookup_host(addr).await.ok()?.next()
+}
+
+async fn try_connect_signaling(
+    cfg: &AppConfig,
+    identity: &DeviceIdentity,
+    evt_tx: &std::sync::mpsc::Sender<BackendEvent>,
+) -> Option<SignalingClient> {
+    let Some(server_addr) = resolve_socket_addr(&cfg.server_addr).await else {
+        let _ = evt_tx.send(BackendEvent::ServerStatus {
+            connected: false,
+            message: format!("Invalid server address: {}", cfg.server_addr),
+        });
+        return None;
+    };
+    let stun_addr = resolve_socket_addr(&cfg.stun_addr).await;
+
+    match SignalingClient::connect_and_register(server_addr, stun_addr, identity).await {
+        Ok(s) => {
+            s.spawn_heartbeat(identity.clone());
+            let _ = evt_tx.send(BackendEvent::ServerStatus {
+                connected: true,
+                message: format!("Connected to {server_addr}"),
+            });
+            Some(s)
+        }
+        Err(e) => {
+            let _ = evt_tx.send(BackendEvent::ServerStatus {
+                connected: false,
+                message: format!("Offline ({e})"),
+            });
+            None
+        }
+    }
+}
+
 pub fn spawn_backend(
     identity: DeviceIdentity,
     initial_cfg: AppConfig,
@@ -120,35 +161,9 @@ pub fn spawn_backend(
             let pending_consents: Arc<Mutex<HashMap<u64, oneshot::Sender<ConsentDecision>>>> =
                 Arc::new(Mutex::new(HashMap::new()));
 
-            let server_addr: SocketAddr = cfg
-                .server_addr
-                .parse()
-                .unwrap_or_else(|_| SocketAddr::from(([127, 0, 0, 1], 21116)));
-            let stun_addr: Option<SocketAddr> = cfg.stun_addr.parse().ok();
-
-            let mut signaling = match SignalingClient::connect_and_register(
-                server_addr,
-                stun_addr,
-                &identity,
-            )
-            .await
-            {
-                Ok(s) => {
-                    s.spawn_heartbeat(identity.clone());
-                    let _ = evt_tx.send(BackendEvent::ServerStatus {
-                        connected: true,
-                        message: format!("Connected to {server_addr}"),
-                    });
-                    Some(s)
-                }
-                Err(e) => {
-                    let _ = evt_tx.send(BackendEvent::ServerStatus {
-                        connected: false,
-                        message: format!("Offline ({e})"),
-                    });
-                    None
-                }
-            };
+            let mut signaling = try_connect_signaling(&cfg, &identity, &evt_tx).await;
+            let mut reconnect_tick = tokio::time::interval(Duration::from_secs(5));
+            reconnect_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
 
             let mut relay_sessions: HashMap<u64, mpsc::Sender<Vec<u8>>> = HashMap::new();
             let mut viewer_ctrl_tx: Option<mpsc::Sender<SessionMessage>> = None;
@@ -247,10 +262,21 @@ pub fn spawn_backend(
                                 *one_time_password.write().await = otp;
                             }
                             UiCommand::UpdateConfig(new_cfg) => {
+                                let addr_changed = cfg.server_addr != new_cfg.server_addr
+                                    || cfg.stun_addr != new_cfg.stun_addr;
                                 cfg = *new_cfg;
                                 let _ = cfg.save(&cfg_path);
+                                if addr_changed || signaling.is_none() {
+                                    signaling = try_connect_signaling(&cfg, &identity, &evt_tx).await;
+                                }
+                            }
+                            UiCommand::ReconnectServer => {
+                                signaling = try_connect_signaling(&cfg, &identity, &evt_tx).await;
                             }
                         }
+                    }
+                    _ = reconnect_tick.tick(), if signaling.is_none() => {
+                        signaling = try_connect_signaling(&cfg, &identity, &evt_tx).await;
                     }
                     sig_msg = async {
                         if let Some(sig) = &mut signaling {

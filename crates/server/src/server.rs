@@ -66,6 +66,20 @@ pub async fn start_server(
     let local_addr = endpoint.local_addr()?;
     info!(%local_addr, stun_addr = %cfg.stun_addr, "RemoteDesk server listening");
 
+    if !local_addr.ip().is_loopback() {
+        let p1 = local_addr.port();
+        let p2 = cfg.stun_addr.port();
+        tokio::spawn(async move {
+            if let Some(ext_ip) = crate::upnp::try_upnp_forward(&[p1, p2]).await {
+                info!(
+                    share_server = %format!("{ext_ip}:{p1}"),
+                    share_stun = %format!("{ext_ip}:{p2}"),
+                    "UPnP active: external users can connect using these addresses"
+                );
+            }
+        });
+    }
+
     let stun_addr = cfg.stun_addr;
     tokio::spawn(async move {
         if let Err(e) = run_stun_reflector(stun_addr).await {
