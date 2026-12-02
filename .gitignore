@@ -1,0 +1,12 @@
+/target/
+**/*.rs.bk
+*.pdb
+*.db
+*.db-shm
+*.db-wal
+*.rdrec
+identity.key
+server.toml
+config.toml
+.DS_Store
+Thumbs.db

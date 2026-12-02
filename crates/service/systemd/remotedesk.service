@@ -1,0 +1,14 @@
+[Unit]
+Description=RemoteDesk Unattended Service Helper
+After=network-online.target graphical.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/remotedesk-service
+Restart=on-failure
+RestartSec=5
+Environment=RUST_LOG=info
+
+[Install]
+WantedBy=multi-user.target

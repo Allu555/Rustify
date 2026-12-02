@@ -1,0 +1,6 @@
+bind_addr = "0.0.0.0:21116"
+stun_addr = "0.0.0.0:21117"
+db_path = "/data/remotedesk-server.db"
+heartbeat_timeout_secs = 60
+rate_limit_per_sec = 120.0
+rate_limit_burst = 300.0

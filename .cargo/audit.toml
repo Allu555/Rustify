@@ -1,0 +1,7 @@
+# cargo-audit configuration
+[advisories]
+ignore = []
+informational_warnings = ["unmaintained", "unsound", "notice"]
+
+[output]
+deny = ["warnings"]
