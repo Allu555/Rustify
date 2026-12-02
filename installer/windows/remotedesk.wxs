@@ -1,13 +1,13 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="RemoteDesk"
-           Manufacturer="RemoteDesk Contributors"
+  <Package Name="Rustify"
+           Manufacturer="Rustify Contributors"
            Version="0.1.0.0"
            UpgradeCode="7B4A2E8C-9F31-4C12-9A5E-1234567890AB">
-    <MajorUpgrade DowngradeErrorMessage="A newer version of RemoteDesk is already installed." />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Rustify is already installed." />
     <MediaTemplate EmbedCab="yes" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="RemoteDesk">
+      <Directory Id="INSTALLFOLDER" Name="Rustify">
         <Component Id="MainApp" Guid="A1B2C3D4-1111-2222-3333-444455556666">
           <File Id="RemoteDeskAppExe" Source="target\release\remotedesk-app.exe" KeyPath="yes" />
         </Component>
@@ -15,7 +15,7 @@
           <File Id="RemoteDeskServiceExe" Source="target\release\remotedesk-service.exe" KeyPath="yes" />
           <ServiceInstall Id="RemoteDeskSvcInstall"
                           Name="RemoteDeskService"
-                          DisplayName="RemoteDesk Unattended &amp; Secure Desktop Service"
+                          DisplayName="Rustify Unattended &amp; Secure Desktop Service"
                           Description="Handles SAS (Ctrl+Alt+Del) and secure desktop input injection."
                           Type="ownProcess"
                           Start="auto"
@@ -28,12 +28,50 @@
                           Remove="uninstall"
                           Wait="yes" />
         </Component>
+        <Component Id="ServerBin" Guid="C3D4E5F6-3333-4444-5555-666677778888">
+          <File Id="RemoteDeskServerExe" Source="target\release\remotedesk-server.exe" KeyPath="yes" />
+        </Component>
       </Directory>
     </StandardDirectory>
 
-    <Feature Id="ProductFeature" Title="RemoteDesk" Level="1">
+    <StandardDirectory Id="DesktopFolder">
+      <Component Id="DesktopShortcut" Guid="D4E5F6A7-4444-5555-6666-777788889999">
+        <Shortcut Id="RustifyDesktopShortcut"
+                  Name="Rustify"
+                  Description="Native Remote Desktop"
+                  Target="[INSTALLFOLDER]remotedesk-app.exe"
+                  WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU"
+                       Key="Software\Rustify\Shortcuts"
+                       Name="desktop"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut" Guid="E5F6A7B8-5555-6666-7777-888899990000">
+        <Shortcut Id="RustifyStartMenuShortcut"
+                  Name="Rustify"
+                  Description="Native Remote Desktop"
+                  Target="[INSTALLFOLDER]remotedesk-app.exe"
+                  WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU"
+                       Key="Software\Rustify\Shortcuts"
+                       Name="startmenu"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <Feature Id="ProductFeature" Title="Rustify" Level="1">
       <ComponentRef Id="MainApp" />
       <ComponentRef Id="ServiceBin" />
+      <ComponentRef Id="ServerBin" />
+      <ComponentRef Id="DesktopShortcut" />
+      <ComponentRef Id="StartMenuShortcut" />
     </Feature>
   </Package>
 </Wix>

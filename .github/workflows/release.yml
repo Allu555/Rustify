@@ -18,19 +18,18 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Build release binaries
         run: cargo build --release --bin remotedesk-app --bin remotedesk-server --bin remotedesk-service
-      - name: Package Windows zip
+      - name: Build Windows MSI installer & standalone exe
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist/windows
-          Copy-Item target/release/remotedesk-app.exe dist/windows/
-          Copy-Item target/release/remotedesk-server.exe dist/windows/
-          Copy-Item target/release/remotedesk-service.exe dist/windows/
-          Copy-Item crates/server/server.example.toml dist/windows/
-          Compress-Archive -Path dist/windows/* -DestinationPath Rustify-windows-x86_64.zip -Force
+          dotnet tool install --global wix --version 4.0.5
+          wix build installer/windows/remotedesk.wxs -o Rustify-Setup.msi
+          Copy-Item target/release/remotedesk-app.exe Rustify-x86_64.exe
       - uses: actions/upload-artifact@v4
         with:
-          name: Rustify-windows-x86_64.zip
-          path: Rustify-windows-x86_64.zip
+          name: Rustify-windows-assets
+          path: |
+            Rustify-Setup.msi
+            Rustify-x86_64.exe
 
   build-linux:
     runs-on: ubuntu-latest
