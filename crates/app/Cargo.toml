@@ -20,3 +20,6 @@ rand = { workspace = true }
 eframe = { version = "0.29.1", default-features = false, features = ["wgpu", "default_fonts", "x11", "wayland"] }
 tray-icon = "0.19.2"
 rfd = "0.15.0"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18.2"

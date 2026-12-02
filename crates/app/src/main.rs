@@ -363,6 +363,11 @@ impl eframe::App for RemoteDeskApp {
             self.toggle_fullscreen(ctx);
         }
 
+        #[cfg(target_os = "linux")]
+        while gtk::events_pending() {
+            gtk::main_iteration_do(false);
+        }
+
         if let Some(tray) = &self.tray {
             if let Some(action) = tray.poll_event() {
                 match action {
@@ -1182,6 +1187,13 @@ fn main() -> anyhow::Result<()> {
 
     let identity = DeviceIdentity::load_or_generate(&key_path)?;
     let cfg = AppConfig::load(&cfg_path)?;
+    #[cfg(target_os = "linux")]
+    let tray = if gtk::init().is_ok() {
+        AppTray::create().ok()
+    } else {
+        None
+    };
+    #[cfg(not(target_os = "linux"))]
     let tray = AppTray::create().ok();
 
     let options = eframe::NativeOptions {
