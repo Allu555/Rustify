@@ -58,8 +58,9 @@ impl LinuxCapturer {
         let root = screen.root;
         let mut monitors = Vec::new();
 
-        if let Ok(res_cookie) = conn.randr_get_screen_resources_current(root)
-            && let Ok(res) = res_cookie.reply()
+        if let Ok(Ok(res)) = conn
+            .randr_get_screen_resources_current(root)
+            .map(|c| c.reply())
         {
             for (idx, crtc) in res.crtcs.iter().enumerate() {
                 let Ok(info_cookie) = conn.randr_get_crtc_info(*crtc, res.config_timestamp) else {
