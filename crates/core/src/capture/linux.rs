@@ -157,7 +157,12 @@ impl Capturer for LinuxCapturer {
                     )?
                     .reply()?;
                 let mut rgba = vec![0u8; (mon.width * mon.height * 4) as usize];
-                for (dst, src) in rgba.chunks_exact_mut(4).zip(reply.data.chunks_exact(4)) {
+                for (dst, src) in rgba
+                    .as_chunks_mut::<4>()
+                    .0
+                    .iter_mut()
+                    .zip(reply.data.as_chunks::<4>().0.iter())
+                {
                     dst[0] = src[2]; // R
                     dst[1] = src[1]; // G
                     dst[2] = src[0]; // B
